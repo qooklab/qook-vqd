@@ -42,3 +42,8 @@ export async function MarketRates(){
     return <section className="pipeline"><h2>시장 환율</h2><p>1달러 {data.rates.KRW.toLocaleString("ko-KR")}원 · 100엔 {(100*data.rates.KRW/data.rates.JPY).toLocaleString("ko-KR",{maximumFractionDigits:2})}원</p><small>Frankfurter · 기준환율 · {data.date}</small></section>;
   }catch{return <p>시장 기준환율 조회 지연</p>;}
 }
+export async function PinnedFilings({pins}:{pins:readonly (readonly [string,string])[]}){
+  const result=await Promise.allSettled(pins.map(async ([name,code])=>(await filings(code)).filter(item=>/배당|소각|자기주식|영업.*실적|분기보고서|반기보고서|사업보고서|정정/.test(item.title)).map(item=>({...item,name}))));
+  const items=result.flatMap(r=>r.status==="fulfilled"?r.value:[]).sort((a,b)=>b.date.localeCompare(a.date));
+  return <details><summary>고정 종목 최근 주요 공시</summary>{items.length?<ul>{items.slice(0,10).map(item=><li key={item.name+item.url}>{item.date} · {item.name} · <a href={item.url} target="_blank" rel="noreferrer">{item.title} ↗</a></li>)}</ul>:<p>표시할 공시가 없습니다.</p>}{result.some(r=>r.status==="rejected")&&<p>일부 발행회사 조회 지연</p>}</details>;
+}
