@@ -1,3 +1,4 @@
+import {unstable_cache} from "next/cache";
 import {createHash} from 'node:crypto';
 import {db} from './db';
 let token:{value:string;expires:number}|null=null;
@@ -81,12 +82,8 @@ export async function quote(code:string){
 
 
 export type Candle = {date:string;open:number;high:number;low:number;close:number;volume:number|null};
-export async function chartHistory(code:string, period:string) {
-  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
-  const start=new Date(today+"T00:00:00Z");
-  start.setUTCDate(start.getUTCDate()-(period==='M'?2250:period==='W'?820:480));
-  const first=start.toISOString().slice(0,10).replace(/-/g,"");
-  let end=today.replace(/-/g,"");
+async function fetchBars(code:string,period:string,first:string,last:string) {
+  let end=last;
   const bars=new Map<string,Candle>();
   const authorization="Bearer "+await accessToken();
   for(let page=0;page<4 && end>=first;page++){
@@ -113,5 +110,27 @@ export async function chartHistory(code:string, period:string) {
     day.setUTCDate(day.getUTCDate()-1);
     end=day.toISOString().slice(0,10).replace(/-/g,"");
   }
-  return {bars:Array.from(bars.values()).sort((a,b)=>a.date.localeCompare(b.date)),checkedAt:new Date().toISOString(),today};
+  return Array.from(bars.values()).sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+const pastDays=unstable_cache(fetchBars,["kis-past-days-v2"],{revalidate:86400});
+export async function chartHistory(code:string,period:string){
+  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  const dateKey=(d:Date)=>d.toISOString().slice(0,10).replaceAll("-","");
+  const end=today.replaceAll("-","");
+  const start=new Date(today+"T00:00:00Z");
+  start.setUTCDate(start.getUTCDate()-(period==="M"?2250:period==="W"?820:480));
+  let bars:Candle[];
+  if(period==="D"){
+    const month=new Date(today.slice(0,7)+"-01T00:00:00Z");
+    const cutoff=new Date(month.getTime()-86400000);
+    const past=await pastDays(code,period,dateKey(new Date(month.getTime()-480*86400000)),dateKey(cutoff));
+    const overlap=past[past.length-1];
+    const latest=await fetchBars(code,period,overlap?.date??dateKey(start),end);
+    const repeat=latest.find(b=>b.date===overlap?.date);
+    if(overlap && (!repeat||repeat.open!==overlap.open||repeat.close!==overlap.close||repeat.high!==overlap.high||repeat.low!==overlap.low)){
+      bars=await fetchBars(code,period,dateKey(start),end);
+    }else bars=[...past.filter(b=>b.date>=(dateKey(start)) && b.date!==(overlap?.date)),...latest];
+  }else bars=await fetchBars(code,period,dateKey(start),end);
+  return {bars,checkedAt:new Date().toISOString(),today};
 }

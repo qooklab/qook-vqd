@@ -1,3 +1,6 @@
+import {Suspense} from "react";
+import {MarketRates} from "./market-feed";
+import ResearchDesk from "./research-desk";
 import Pipeline from "./pipeline";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -39,6 +42,8 @@ export default async function Home() {
       <Header />
       <main id="main-content" className="dashboard">
         <Pipeline universe={universe} rows={rows} available={!!client&&!result?.error&&!researchError} />
+        <Suspense fallback={<p>시장 환율 조회 중…</p>}><MarketRates/></Suspense>
+        <ResearchDesk rows={rows.map(r=>({name:r.name,code:r.code,price:r.price??null,entry:r.buy_price??null,vals:r.vals,possible:r.possible,score:r.assessed,stamp:r.updated_at??null,dividend:r.dividend_yield??null,pinned:universe.pins.includes(r.code)}))} available={!!result && !result.error && !researchError}/>
         {pending.length > 0 && !researchError && process.env.DART_API_KEY && <ResearchProgress remaining={pending.length} />}
         {researchError && <div className="notice" role="status"><strong>평가 근거 확인 필요</strong><span>{researchError}</span></div>}
         {!client && (

@@ -24,6 +24,7 @@ export function decodeJob(note: unknown): ScreenJob | null {
 export type ScreenRecord = {
   id:string; at:string; status:"complete"|"partial"|"interrupted";
   eligible:number; collected:number; failed:number; passed:number;
+  changes?:string[];
   selected:{name:string;code:string}[];
 };
 export function recordScreen(job:ScreenJob, at:string): ScreenRecord[] {
@@ -34,6 +35,18 @@ export function recordScreen(job:ScreenJob, at:string): ScreenRecord[] {
     eligible:eligibleListings(job).length,collected:job.quotes.length,failed:job.failures.length,passed:candidates.length,
     selected:candidates.slice(0,SCREEN_POLICY.limit).map(({name,code})=>({name,code})),
   };
+  const prior=job.history?.find(h=>h.id!==entry.id && h.status==="complete");
+  if(prior && entry.status==="complete"){
+    const entered=entry.selected.filter(s=>!prior.selected.some(p=>p.code===s.code));
+    const left=prior.selected.filter(s=>!entry.selected.some(p=>p.code===s.code));
+    entry.changes=entered.map(s=>s.name+" 편입 · 선별 기준 통과 및 순위 진입");
+    for(const stock of left){
+      const listing=job.listings.find(s=>s.code===stock.code);
+      const quote=job.quotes.find(q=>q.code===stock.code);
+      const reason=!listing?"종목 목록에서 제외":firstExclusion(listing) || (!quote?"시세 미확인":quote.per===null||quote.per<=0||quote.per>SCREEN_POLICY.maxPer?"PER 조건 미충족":quote.pbr===null||quote.pbr<=0||quote.pbr>SCREEN_POLICY.maxPbr?"PBR 조건 미충족":"선별 순위 밖");
+      entry.changes.push(stock.name+" 제외 · "+reason);
+    }
+  }
   return [entry,...(job.history??[]).filter(r=>r.id!==entry.id)].slice(0,50);
 }
 export type ScreenJob = {history?:ScreenRecord[];kind: "market-screen-v1"; runId: string; sourceAt: string; startedAt: string; completedAt: string | null; status: "running" | "complete" | "partial"; listings: Listing[]; cursor: number; quotes: ScreenQuote[]; failures: {code: string; error: string; attempts: number}[]; attempted: number; leaseUntil: string | null; cooldownUntil: string | null; message: string | null; published?: {runId: string; completedAt: string; selected: ScreenQuote[]}};

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import {priceGap} from "@/lib/price-gap";
 import Link from "next/link";
 export type StockRow = {
   reason: string;
@@ -305,7 +306,7 @@ export default function StockTable({ rows }: { rows: StockRow[] }) {
                         fmt(r.buy_price) + " 원"
                       ) : (
                         <span className="empty-label">미산정</span>
-                      )}
+                      )}<small style={{display:"block"}}>{priceGap(r.price,r.buy_price)}</small>
                     </td>
                     <td>{r.per ?? "—"}</td>
                     <td>{r.pbr ?? "—"}</td>
@@ -344,7 +345,7 @@ export default function StockTable({ rows }: { rows: StockRow[] }) {
                 <div className="mobile-card-data">
                   <div className="mobile-price-pair">
                     <div><small>현재가(최근 수집)</small><strong>{r.price != null ? fmt(r.price) + "원" : "미수집"}</strong></div>
-                    <div className="entry-price"><small>모형 매수기준</small><strong>{r.buy_price != null ? fmt(r.buy_price) + "원" : "미산정"}</strong></div>
+                    <div className="entry-price"><small>모형 매수기준</small><strong>{r.buy_price != null ? fmt(r.buy_price) + "원" : "미산정"}</strong><small>{priceGap(r.price,r.buy_price)}</small></div>
                   </div>
                   <Score row={r} />
                 </div>

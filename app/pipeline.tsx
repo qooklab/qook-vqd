@@ -48,7 +48,7 @@ export default function Pipeline({universe,rows,available}:{
       const count=rows.filter(r=>r.vals[i]!=null).length;
       return <div key={label}><span>{label} · {points}점</span><b>{available?count:"—"} / {rows.length}</b><progress aria-label={label+" 평가 종목 수"} value={available?count:0} max={rows.length||1}/></div>;
     })}</div></details>
-    <details><summary>시장 선별 기록 · 최근 {history.length}회</summary>{history.length?history.map(h=><details key={h.id}><summary>{date(h.at)} · {{complete:"완료",partial:"일부 수집",interrupted:"재시작 전 중단"}[h.status]} · 조건 통과 {h.passed}개</summary><p>대상 {h.eligible}개 · 수집 {h.collected}개 · 실패 {h.failed}개</p><p>당시 자동 선별 후보 {h.selected.length}개</p><ul>{h.selected.map(s=><li key={s.code}><Link href={`/stocks/${s.code}`}>{s.name} · {s.code}</Link></li>)}</ul></details>):<p>선별 회차가 종료되면 수집 결과와 당시 후보가 저장됩니다.</p>}</details>
+    <details><summary>시장 선별 기록 · 최근 {history.length}회</summary>{history.length?history.map(h=><details key={h.id}><summary>{date(h.at)} · {{complete:"완료",partial:"일부 수집",interrupted:"재시작 전 중단"}[h.status]} · 조건 통과 {h.passed}개</summary><p>대상 {h.eligible}개 · 수집 {h.collected}개 · 실패 {h.failed}개</p>{h.changes && <p>{h.changes.join(" / ") || "직전 완료 회차와 후보 동일"}</p>}<p>당시 자동 선별 후보 {h.selected.length}개</p><ul>{h.selected.map(s=><li key={s.code}><Link href={`/stocks/${s.code}`}>{s.name} · {s.code}</Link></li>)}</ul></details>):<p>선별 회차가 종료되면 수집 결과와 당시 후보가 저장됩니다.</p>}</details>
     <RecentViews/>
   </section>;
 }

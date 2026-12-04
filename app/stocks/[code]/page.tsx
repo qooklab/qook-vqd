@@ -1,3 +1,7 @@
+import {after} from "next/server";
+import {Suspense} from "react";
+import {CompanyFeed} from "../../market-feed";
+import {priceGap} from "@/lib/price-gap";
 import StockChartPanel from "../../stock-chart-panel";
 import {RememberStock} from "../../recent-views";
 import { notFound } from "next/navigation";
@@ -31,11 +35,10 @@ export default async function Detail({
     }),
     import("@/lib/market-screen").then(({watchlist}) => watchlist()),
   ]);
-  let snapshot = storedResearch;
+  const snapshot = storedResearch;
   const isWatched = universe.stocks.some(stock => stock[1] === code);
   if (isWatched && response?.data && !researchError && !researchFresh(snapshot)) {
-    try { snapshot = await updateResearch(code); }
-    catch (error) { researchError = error instanceof Error ? error.message : "추가 평가 조회 실패"; }
+    after(async () => { await updateResearch(code).catch(() => console.error("research refresh failed",code)); });
   }
   const derived = deriveResearch({...response?.data, code}, snapshot);
   const raw = {...response?.data, ...derived.fields};
@@ -97,7 +100,7 @@ export default async function Detail({
               {raw.buy_price != null ? money(raw.buy_price) : "미산정"}
             </div>
             <div className="stat-foot">
-              자체 모형 추정가의 80% · 확정 적정가 아님
+              자체 모형 추정가의 80% · {priceGap(raw.price,raw.buy_price)}
             </div>
           </div>
           <div className="stat-card score-card">
@@ -180,7 +183,7 @@ export default async function Detail({
                         </td>
                         <td>
                           {score.vals[i] == null ? (
-                            <span className="detail-unrated">미평가</span>
+                            <span className="detail-unrated">미평가 · {derived.evidence[i]}</span>
                           ) : (
                             <div className="criterion-result">
                               <span
@@ -246,6 +249,7 @@ export default async function Detail({
               })
             : "수집 대기"}
         </div>
+        <Suspense fallback={<p>최근 공시와 뉴스 조회 중…</p>}><CompanyFeed code={code} name={found[0]}/></Suspense>
         <StockRefresh code={code}/>
         <Footer />
       </main>
