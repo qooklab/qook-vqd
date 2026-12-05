@@ -249,3 +249,10 @@ test('collection stores the capital ratio, scores it, and keeps the stored ratio
     assert.equal(down.writes.find(w=>w.table==='stock_latest').data.balance_score,10);
   } finally {if(old===undefined)delete process.env.DART_API_KEY;else process.env.DART_API_KEY=old;}
 });
+
+test('FISIS company names as actually listed are matched, including issuers listed under an older or spelled-out name',()=>{
+  const {solvencyTargets}=load('lib/fisis.ts',{'./research-model':model,'./request-timeout':sharedTiming});
+  const listed={'105560':'주식회사 케이비금융지주','055550':'주식회사 신한금융지주회사','086790':'주식회사 하나금융지주','316140':'주식회사 우리금융지주','138930':'(주)BNK금융지주','175330':'JB금융지주','139130':'주식회사 디지비금융지주','024110':'중소기업은행','032830':'삼성생명보험주식회사','000810':'삼성화재해상보험주식회사'};
+  assert.deepEqual(Object.keys(solvencyTargets).sort(),Object.keys(listed).sort());
+  for(const [code,name] of Object.entries(listed))assert.ok(solvencyTargets[code].name.test(name),name);
+});
