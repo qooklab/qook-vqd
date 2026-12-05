@@ -2,6 +2,7 @@ import { issuerCode } from "./pinned-stocks";
 import { db } from "./db";
 import { dartAnnual, findCorp } from "./dart";
 import { financialScores } from "./financial-score";
+import { solvency } from "./fisis";
 import { DartApiError, dartCacheError } from "./dart-errors";
 import { isTimeoutError } from "./request-timeout";
 import { decodeResearch, deriveResearch, dividendHistory, latestReportYear, retirementData, researchFresh, type ResearchSnapshot, type DartRow } from "./research-model";
@@ -108,6 +109,12 @@ async function collect(code: string, force: boolean, source: "all"|"dividend"|"f
   }
   const {year, financial, treasury, shares, reports, errors} = got;
   const prior = stored?.year === year ? stored : null;
+  // The capital ratio is quarterly and independent of the fiscal year, so a stored value survives a failed lookup.
+  let sound = stored?.solvency;
+  if (wantFinancial) {
+    try { sound = await solvency(code) ?? sound; }
+    catch (error) { errors.push("건전성: " + (error instanceof Error ? error.message : "조회 실패")); }
+  }
   const dates = {...prior?.sourceDates};
   if(prior && !prior.sourceDates) for(const key of ["financial","dividend","retirement"] as const) dates[key]=prior.checkedAt;
   const dividendFailed=errors.some(e=>e.includes("년 배당"));
@@ -117,7 +124,7 @@ async function collect(code: string, force: boolean, source: "all"|"dividend"|"f
   if(financial) dates.financial=stamp;
   if(useDividends && !dividendFailed) dates.dividend=stamp;
   if(useRetirement && !retirementFailed) dates.retirement=stamp;
-  const previousErrors = (prior?.errors || []).filter(e=>!all && !(source==="financial"?e.includes("재무평가"):source==="dividend"?e.includes("배당"):/소각|발행주식/.test(e)));
+  const previousErrors = (prior?.errors || []).filter(e=>!all && !(source==="financial"?/재무평가|건전성/.test(e):source==="dividend"?e.includes("배당"):/소각|발행주식/.test(e)));
   const snapshot: ResearchSnapshot = {
     version:1, year, checkedAt:stamp, sourceDates:dates,
     basis:financial?.note ?? prior?.basis ?? "재무자료 수집 대기",
@@ -125,6 +132,7 @@ async function collect(code: string, force: boolean, source: "all"|"dividend"|"f
     ...(useRetirement ? retirementData(treasury||[],shares||[],preferred) : {retired:prior?.retired??null,issued:prior?.issued??null,retirementReceipt:prior?.retirementReceipt??null,shareReceipt:prior?.shareReceipt??null}),
     fundamentals:financial?.fundamentals ?? prior?.fundamentals ?? [],
     base:financial ? {profit_score:financial.profit_score??null,balance_score:financial.balance_score??null,growth_score:financial.growth_score??null} : prior?.base ?? {},
+    ...(sound ? {solvency: sound} : {}),
     errors:[...previousErrors,...errors],
   };
   const {error: cacheError} = await client.from("dart_financial_cache").upsert({

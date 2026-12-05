@@ -74,7 +74,7 @@ test('cache expires on version/year boundary; partial source failures have a sho
   assert.equal(model.decodeResearch('[dart-score-v2] legacy'),null);
   assert.equal(model.decodeResearch(JSON.stringify(snapshot())).version,1);
 });
-function serviceHarness({cached=null, annualError=null, scores=null}={}) {
+function serviceHarness({cached=null, annualError=null, scores=null, fisis=null}={}) {
   const writes=[], calls=[], row={...quote,profit_score:6};
   let note=cached ? JSON.stringify(cached) : null;
   const client={from:table=>({
@@ -84,6 +84,7 @@ function serviceHarness({cached=null, annualError=null, scores=null}={}) {
   })};
   const research=load('lib/research.ts',{
     './db':{db:()=>client},'./dart-errors':dartErrors,'./research-model':model,'./request-timeout':sharedTiming,
+    './fisis':{solvency:async()=>fisis?fisis():null},
     './financial-score':{financialScores:async(code,force,year)=>scores?scores(year):({profit_score:10,balance_score:8,growth_score:6,note:'DART 연결',fundamentals:snapshot().fundamentals})},
     './dart':{findCorp:async()=> '00106641',dartAnnual:async(endpoint,corp,year)=>{
       calls.push(endpoint); if(annualError) {const error=typeof annualError==='function' ? annualError(endpoint,year) : annualError; if(error)throw error;}
@@ -177,4 +178,74 @@ test('new authenticated research mode runs DART collection without requesting KI
     const response=await route.POST(request(true));assert.equal(response.status,200);assert.equal(calls,1);
     assert.equal((await response.json()).ok,true);
   } finally {if(secret===undefined)delete process.env.CRON_SECRET;else process.env.CRON_SECRET=secret;}
+});
+
+const ratio=(patch={})=>({kind:'cet1',value:13.45,baseMonth:'202609',company:'하나금융지주',checkedAt:new Date().toISOString(),...patch});
+test('financial issuers are scored on their regulatory capital ratio, never on a debt ratio',()=>{
+  const bank=patch=>model.deriveResearch(quote,snapshot({base:{profit_score:10,balance_score:null,growth_score:6},...patch}));
+  let r=bank({solvency:ratio()});
+  assert.equal(r.fields.balance_score,10); assert.match(r.evidence[7],/2026\.09 보통주자본비율\(CET1\) 13\.45%.*FISIS\(금융감독원\) 금융회사 경영정보/);
+  assert.deepEqual([12.99,11,10.5,8,7.9].map(value=>bank({solvency:ratio({value})}).fields.balance_score),[8,6,4,2,0]);
+  assert.deepEqual([210,175,150,149,100,99].map(value=>bank({solvency:ratio({kind:'kics',value})}).fields.balance_score),[10,8,6,4,2,0]);
+  // An unconfirmed ratio stays unassessed, and a general company keeps its debt-ratio score.
+  assert.equal(bank({solvency:ratio({value:null,baseMonth:null,detail:'미확인'})}).fields.balance_score,null);
+  assert.equal(bank({}).fields.balance_score,null);
+  assert.equal(model.deriveResearch(quote,snapshot({solvency:ratio()})).fields.balance_score,snapshot().base.balance_score);
+});
+function fisisHarness(tables){
+  const asked=[]; const original=global.fetch;
+  global.fetch=async url=>{
+    const u=new URL(url), endpoint=u.pathname.split('/').pop().replace('.json',''); asked.push(endpoint+':'+(u.searchParams.get('partDiv')||u.searchParams.get('lrgDiv')||u.searchParams.get('listNo')));
+    const answer=tables(endpoint,u.searchParams);
+    return {ok:true,json:async()=>answer.err_cd?{result:answer}:{result:{err_cd:'000',err_msg:'정상',list:answer}}};
+  };
+  const fisis=load('lib/fisis.ts',{'./research-model':model,'./request-timeout':sharedTiming});
+  return {fisis,asked,restore:()=>{global.fetch=original;}};
+}
+test('FISIS lookup finds codes by name, takes the latest plausible quarter and maps preferred shares to the issuer',async()=>{
+  const old=process.env.FISIS_API_KEY; process.env.FISIS_API_KEY='k'.repeat(32);
+  const now=Date.UTC(2026,11,5);
+  const h=fisisHarness((endpoint,q)=>{
+    if(endpoint==='companySearch')return q.get('partDiv')==='L'?[{finance_cd:'0011111',finance_nm:'(구)하나금융지주[폐]'},{finance_cd:'0012222',finance_nm:'하나금융지주'}]:[{finance_cd:'0013333',finance_nm:'삼성화재해상보험'}];
+    if(endpoint==='statisticsListSearch')return [{list_no:'SL001',list_nm:'임직원현황'},{list_no:'SL050',list_nm:q.get('lrgDiv')==='L'?'자본적정성 지표':'지급여력비율 현황'}];
+    if(endpoint==='accountListSearch')return q.get('listNo')!=='SL050'?[]:[{account_cd:'A',account_nm:'총자본비율'},{account_cd:'B',account_nm:'보통주자본비율'},{account_cd:'K1',account_nm:'지급여력비율(경과조치 전)'},{account_cd:'K2',account_nm:'지급여력비율(경과조치 후)'}];
+    assert.equal(q.get('term'),'Q'); assert.equal(q.get('startBaseMm'),'202506'); assert.equal(q.get('endBaseMm'),'202612');
+    return q.get('accountCd')==='B'?[{base_month:'202606',account_cd:'B',a:'13.10'},{base_month:'202609',account_cd:'B',a:'13.45'},{base_month:'202612',account_cd:'B',a:'-'}]
+      :[{base_month:'202609',account_cd:q.get('accountCd'),a:'25,300,000',b:'280.8'}];
+  });
+  try {
+    const bank=await h.fisis.solvency('086790',now);
+    assert.equal(bank.value,13.45); assert.equal(bank.baseMonth,'202609'); assert.equal(bank.company,'하나금융지주'); assert.equal(bank.account,'보통주자본비율');
+    const insurer=await h.fisis.solvency('000815',now);
+    assert.equal(insurer.kind,'kics'); assert.equal(insurer.value,280.8); assert.equal(insurer.account,'지급여력비율(경과조치 후)');
+    const calls=h.asked.length; await h.fisis.solvency('086790',now);
+    assert.equal(h.asked.length,calls+1); // code tables are reused; only the ratio is requested again
+    assert.equal(await h.fisis.solvency('005930',now),null); assert.equal(await h.fisis.solvency('138040',now),null);
+    delete process.env.FISIS_API_KEY; assert.equal(await h.fisis.solvency('086790',now),null);
+  } finally {h.restore(); if(old===undefined)delete process.env.FISIS_API_KEY;else process.env.FISIS_API_KEY=old;}
+});
+test('FISIS failures are explicit: unknown tables stay unassessed and provider errors never expose the key',async()=>{
+  const old=process.env.FISIS_API_KEY; process.env.FISIS_API_KEY='secret-key-value';
+  const none=fisisHarness(endpoint=>endpoint==='companySearch'?[{finance_cd:'0012222',finance_nm:'하나금융지주'}]:[]);
+  try {
+    const r=await none.fisis.solvency('086790'); assert.equal(r.value,null); assert.match(r.detail,/비율 항목을 찾지 못했습니다/);
+  } finally {none.restore();}
+  const denied=fisisHarness(()=>({err_cd:'010',err_msg:'미등록 인증키'}));
+  try {
+    await assert.rejects(denied.fisis.solvency('086790'),e=>e.code==='010'&&/미등록 인증키/.test(e.message)&&!e.message.includes('secret-key-value'));
+  } finally {denied.restore(); if(old===undefined)delete process.env.FISIS_API_KEY;else process.env.FISIS_API_KEY=old;}
+});
+test('collection stores the capital ratio, scores it, and keeps the stored ratio when FISIS fails',async()=>{
+  const old=process.env.DART_API_KEY; process.env.DART_API_KEY='test';
+  const scores=()=>({profit_score:10,growth_score:6,note:'DART 연결 · 금융업 재무 건전성은 미평가',fundamentals:snapshot().fundamentals});
+  try {
+    const h=serviceHarness({scores,fisis:()=>ratio()});
+    const saved=await h.research.updateResearch('000270',true);
+    assert.equal(saved.solvency.value,13.45); assert.deepEqual(saved.errors,[]);
+    assert.equal(h.writes.find(w=>w.table==='stock_latest').data.balance_score,10);
+    const down=serviceHarness({scores,cached:saved,fisis:()=>{throw Error('FISIS [900]: 정의되지 않은 오류');}});
+    const kept=await down.research.updateResearch('000270',true);
+    assert.equal(kept.solvency.value,13.45); assert.match(kept.errors.join(),/건전성: FISIS \[900\]/);
+    assert.equal(down.writes.find(w=>w.table==='stock_latest').data.balance_score,10);
+  } finally {if(old===undefined)delete process.env.DART_API_KEY;else process.env.DART_API_KEY=old;}
 });

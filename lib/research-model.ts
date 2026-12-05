@@ -1,4 +1,13 @@
 export type DartRow = Record<string, string>;
+/** Regulatory capital ratio of a financial issuer, from FISIS. value is null when it could not be confirmed. */
+export type Solvency = {kind: "cet1" | "kics"; value: number | null; baseMonth: string | null; company: string | null; checkedAt: string; table?: string; account?: string; detail?: string};
+export const solvencyLabels = {cet1: "보통주자본비율(CET1)", kics: "지급여력비율(K-ICS)"} as const;
+const solvencyScale = {cet1: [13, 12, 11, 10, 8], kics: [200, 175, 150, 130, 100]} as const;
+export function solvencyScore(solvency?: Solvency | null) {
+  if (!solvency || solvency.value === null) return null;
+  const step = solvencyScale[solvency.kind].findIndex(limit => solvency.value! >= limit);
+  return step < 0 ? 0 : 10 - step * 2;
+}
 export type ResearchSnapshot = {
   version: 1;
   year: number;
@@ -12,6 +21,7 @@ export type ResearchSnapshot = {
   shareReceipt: string | null;
   fundamentals: {year: number; roe: number | null; receipt: string | null}[];
   base: {profit_score?: number | null; balance_score?: number | null; growth_score?: number | null};
+  solvency?: Solvency;
   errors: string[];
 };
 export const numeric = (value: unknown): number | null => {
@@ -96,6 +106,13 @@ export function deriveResearch(row: Record<string, any>, snapshot: ResearchSnaps
   if (snapshot) {
     Object.assign(fields, snapshot.base);
     if (snapshot.base.balance_score == null && /금융업|업종 분류 미확인/.test(snapshot.basis)) evidence[7] = snapshot.basis + " · 일반기업 부채비율로 대신 채점하지 않습니다.";
+    // Financial issuers have no debt-ratio score; their regulatory capital ratio takes its place.
+    const sound = solvencyScore(snapshot.solvency);
+    if (fields.balance_score == null && sound !== null) {
+      const s = snapshot.solvency!, scale = solvencyScale[s.kind];
+      fields.balance_score = sound;
+      evidence[7] = `${s.baseMonth!.slice(0,4)}.${s.baseMonth!.slice(4)} ${solvencyLabels[s.kind]} ${s.value!.toFixed(2)}% · ${scale.map((limit, i) => `${limit}% 이상 ${10 - i * 2}`).join(" / ")} / 미만 0점. 일반기업 부채비율 대신 업종 규제비율로 평가. 출처: FISIS(금융감독원) 금융회사 경영정보 · 확인 ${s.checkedAt.slice(0,10)}`;
+    }
     const dps = snapshot.dividends.find(d => d.year === snapshot.year)?.dps ?? null;
     fields.dividend_yield = dps !== null && price !== null && price > 0 ? dps / price * 100 : null;
     evidence[3] = dps === null ? `${snapshot.year}년 주식 종류별 주당 현금배당금 미확인. '-'는 0원으로 처리하지 않습니다.` : `${snapshot.year}년 주당배당 ${dps.toLocaleString("ko-KR")}원 ÷ 최근 수집가${fields.dividend_yield !== null ? ` = ${fields.dividend_yield.toFixed(2)}%` : " 미수집"}. 과거 실적 기준이며 예상 배당률이 아닙니다.`;
@@ -113,7 +130,7 @@ export function deriveResearch(row: Record<string, any>, snapshot: ResearchSnaps
     fields.moat_score = minimum === null ? null : minimum >= 15 ? 5 : minimum >= 10 ? 4 : minimum >= 5 ? 3 : minimum > 0 ? 1 : 0;
     evidence[9] = minimum === null ? "3년 순이익·기초/기말 자본 자료 부족. 경쟁력 점수는 3년 ROE의 대리지표이며 시장지위·브랜드·전환비용 평가는 포함하지 않습니다." : `경쟁력 대리지표: ${snapshot.fundamentals.map(f => `${f.year} ROE ${f.roe!.toFixed(1)}%`).join(" / ")}. 3년 최저 ROE ${minimum.toFixed(1)}% 기준. 순이익÷평균 총자본. 경제적 해자 자체를 검증한 점수가 아닙니다.`;
   }
-  if (fields.balance_score == null && ["105560","055550","086790","138040","316140","024110","000810","032830","071050","138930","175330","139130"].includes(row.code)) evidence[7] = "금융업은 일반기업 부채비율로 평가하지 않습니다. 은행 BIS/CET1·보험 K-ICS 등 업종 지표 확인 전까지 미평가입니다.";
+  if (fields.balance_score == null && ["105560","055550","086790","138040","316140","024110","000810","032830","071050","138930","175330","139130"].includes(row.code)) evidence[7] = "금융업은 일반기업 부채비율로 평가하지 않습니다. 은행 BIS/CET1·보험 K-ICS 등 업종 지표 확인 전까지 미평가입니다." + (snapshot?.solvency?.detail ? " " + snapshot.solvency.detail : "");
   for (const [source,indices] of [["financial",[6,7,8,9]],["dividend",[3,4]],["retirement",[5]]] as const) {
     const stamp=snapshot?.sourceDates?.[source];
     if(stamp) for(const index of indices) evidence[index]+=" · 자료 확인 "+stamp.slice(0,10);
