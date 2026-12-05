@@ -31,7 +31,7 @@ export default function MarketScreen(){
     </section>
     {error&&<div className="notice" role="alert"><strong>수집 확인 필요</strong><span>{error}</span></div>}
     {!data&&!error&&<div className="notice" role="status">공식 종목 마스터와 선별 진행률을 불러오는 중입니다.</div>}
-    {data&&<><section><h2>현재 추적 종목 {data.tracked.stocks.length}개</h2><ul>{data.tracked.stocks.map(([name,code])=><li key={code}><Link href={`/stocks/${code}`}>{name}</Link> · {data.tracked.reasons[code]}</li>)}</ul></section>
+    {data&&<><section><h2>현재 추적 종목 {data.tracked.stocks.length}개</h2><ul className="tracked-list">{data.tracked.stocks.map(([name,code])=><li key={code}><Link href={`/stocks/${code}`}><strong>{name}</strong><small>{code} · {data.tracked.reasons[code]}</small></Link></li>)}</ul></section>
       <section className="screen-status" aria-labelledby="screen-status-title"><div className="section-heading"><h2 id="screen-status-title">{data.status==="complete"?"전 종목 1차 선별 완료":data.status==="partial"?"일부 미수집 · 잠정 후보":"전 종목 1차 선별 중"}</h2><span className="screen-state">{data.status==="complete"?"COMPLETE":"IN PROGRESS"}</span></div>
         <div className="screen-funnel"><div><small>주권(ST) 종목</small><strong>{fmt(data.stockCount)}</strong></div><span aria-hidden="true">→</span><div><small>규모·ROE 통과</small><strong>{fmt(data.eligible)}</strong></div><span aria-hidden="true">→</span><div><small>시세 확인</small><strong>{fmt(data.collected)}<em>/{fmt(data.eligible)}</em></strong></div><span aria-hidden="true">→</span><div><small>가격조건 통과</small><strong>{fmt(data.candidateCount)}</strong></div></div>
         <progress aria-label="선별 시세 수집 진행률" value={data.collected} max={data.eligible||1}/>

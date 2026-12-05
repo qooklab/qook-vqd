@@ -13,7 +13,7 @@ async function filings(code:string):Promise<Item[]>{
   const data=await json(url);
   if(data.status==="013")return [];
   if(data.status!=="000")throw Error();
-  return data.list.filter((r:{rcept_no:string})=>/^\d{14}$/.test(r.rcept_no)).slice(0,8).map((r:{rcept_no:string;report_nm:string;rcept_dt:string})=>({title:r.report_nm,date:r.rcept_dt,url:"https://dart.fss.or.kr/dsaf001/main.do?rcpNo="+r.rcept_no}));
+  return data.list.filter((r:{rcept_no:string})=>/^\d{14}$/.test(r.rcept_no)).slice(0,8).map((r:{rcept_no:string;report_nm:string;rcept_dt:string})=>({title:r.report_nm,date:/^d{8}$/.test(r.rcept_dt)?r.rcept_dt.slice(0,4)+"."+r.rcept_dt.slice(4,6)+"."+r.rcept_dt.slice(6):r.rcept_dt,url:"https://dart.fss.or.kr/dsaf001/main.do?rcpNo="+r.rcept_no}));
 }
 async function news(name:string):Promise<Item[]>{
   const id=process.env.NAVER_CLIENT_ID,secret=process.env.NAVER_CLIENT_SECRET;

@@ -233,19 +233,19 @@ export default function ManualRefresh({list = stocks,settings}: {list?: readonly
           onChange={(e) => setSecret(e.target.value)}
         />
       </div>
-      {settings && <section className="collection-action">
-        <h3>고정 종목 관리</h3><p>고정 {settings.pins.length}개 · 자동 선별 가능 {30-settings.pins.length}개</p>
-        <ul>{settings.pins.map(([name,code])=><li key={code}>{name} <button disabled={!secret||running} onClick={()=>togglePin(code,false)}>고정 해제</button></li>)}</ul>
-        <input aria-label="고정할 종목 검색" placeholder="종목명 또는 코드" value={pinQuery} onChange={e=>setPinQuery(e.target.value)}/>
-        {pinQuery.trim() && <ul>{settings.choices.filter(([n,c])=>(n.includes(pinQuery.trim())||c.includes(pinQuery.trim()))&&!settings.pins.some(s=>s[1]===c)).slice(0,12).map(([name,code])=><li key={code}>{name} · {code} <button disabled={!secret||running||settings.pins.length>=30} onClick={()=>togglePin(code,true)}>고정</button></li>)}</ul>}
+      {settings && <section className="pin-manager">
+        <h3>고정 종목 관리</h3><p>고정 {settings.pins.length}개 · 자동 선별 가능 {30-settings.pins.length}개{secret?"":" · 인증키를 입력하면 변경할 수 있습니다."}</p>
+        <ul className="pin-list">{settings.pins.map(([name,code])=><li key={code}><span>{name}<small>{code}</small></span><button disabled={!secret||running} onClick={()=>togglePin(code,false)}>고정 해제</button></li>)}</ul>
+        <input type="search" aria-label="고정할 종목 검색" placeholder="고정할 종목명 또는 코드 검색" value={pinQuery} onChange={e=>setPinQuery(e.target.value)}/>
+        {pinQuery.trim() && <ul className="pin-list">{settings.choices.filter(([n,c])=>(n.includes(pinQuery.trim())||c.includes(pinQuery.trim()))&&!settings.pins.some(s=>s[1]===c)).slice(0,12).map(([name,code])=><li key={code}><span>{name}<small>{code}</small></span><button disabled={!secret||running||settings.pins.length>=30} onClick={()=>togglePin(code,true)}>고정</button></li>)}</ul>}
         <p role="status">{pinMessage}</p>
         <h3>미평가 항목 재조회</h3>
-        <select aria-label="재조회할 항목" value={criterion} onChange={e=>setCriterion(Number(e.target.value))}>{criteria.map(([name],index)=><option key={name} value={index}>{name} · 미평가 {settings.missing[index].length}종목</option>)}</select>
+        <div className="pin-retry"><select aria-label="재조회할 항목" value={criterion} onChange={e=>setCriterion(Number(e.target.value))}>{criteria.map(([name],index)=><option key={name} value={index}>{name} · 미평가 {settings.missing[index].length}종목</option>)}</select>
         <button disabled={running||!secret||!settings.missing[criterion].length} onClick={()=>{
           const targets=settings.missing[criterion];setSelected(targets);
           const source=criterion<3?"price":criterion<=4?"dividend":criterion===5?"retirement":"financial";
           void run(source==="price"?"price":"financial",targets,source);
-        }}>해당 자료만 재조회</button>
+        }}>해당 자료만 재조회</button></div>
       </section>}
       <p className="collection-selection">
         선택한 종목 <strong>{selected.length}개</strong> · 인증키를 입력한 뒤

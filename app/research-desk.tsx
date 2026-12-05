@@ -11,13 +11,14 @@ export default function ResearchDesk({rows,available}:{rows:Row[];available:bool
     const pins=rows.filter(r=>r.pinned && r.stamp);
     try{
       const previous:Row[]=JSON.parse(localStorage.getItem("vqd-pin-visit-v1")||"[]");
-      const notes:string[]=[];
+      const notes:string[]=[],fresh:string[]=[];
       for(const r of pins){
         const old=previous.find(p=>p.code===r.code);
-        if(!old){notes.push(r.name+" · 비교 시작");continue;}
+        if(!old){fresh.push(r.name);continue;}
         r.vals.forEach((v,i)=>{if(v!==old.vals[i])notes.push(r.name+" · "+criteria[i][0]+" "+(old.vals[i]??"미평가")+" → "+(v??"미평가"));});
         if(r.entry && r.price && old.entry && old.price && (r.price<=r.entry)!==(old.price<=old.entry))notes.push(r.name+" · "+priceGap(r.price,r.entry));
       }
+      if(fresh.length)notes.push("다음 방문부터 변화를 비교합니다: "+fresh.join(", "));
       setChanges(notes);
       if(pins.length)localStorage.setItem("vqd-pin-visit-v1",JSON.stringify(pins));
     }catch{}

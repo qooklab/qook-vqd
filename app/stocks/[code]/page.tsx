@@ -50,8 +50,8 @@ export default async function Detail({
       <Header />
       <main id="main-content" className="dashboard detail-dashboard">
         <div className="detail-actions">
-          <Link className="back-link" href="/market">
-            ← 전체 종목 데이터
+          <Link className="back-link" href={isWatched ? "/" : "/market"}>
+            {isWatched ? "← 관찰 종목" : "← 전체 종목"}
           </Link>
           <Link className="text-link" href="/methodology">
             평가 기준 알아보기 →
@@ -63,7 +63,7 @@ export default async function Detail({
             <div>
               <span className="section-overline">KRX · {code}</span>
               <h1>{found[0]}</h1>
-              <span className="detail-code">VALUE, QUALITY & DIVIDEND</span>
+              <span className="detail-code">{isWatched ? "관찰 종목 · " + (universe.reasons[code] || "추적 중") : "개별 조회 종목 · 관찰 목록에는 없습니다"}</span>
             </div>
           </div>
           <span
@@ -230,13 +230,13 @@ export default async function Detail({
         <section className="research-evidence" aria-labelledby="evidence-title">
           <div className="section-heading"><h2 id="evidence-title">산정 근거와 데이터 출처</h2><span className="section-meta">{snapshot ? `${snapshot.year}년 사업보고서 기준` : "추가 공시 수집 대기"}</span></div>
           <p>시세·PER·PBR은 KIS 수집값입니다. 배당과 소각은 완료 사업연도 실적이며, 올해 예상치나 실시간 공시를 뜻하지 않습니다.</p>
-          <div className="evidence-grid">{criteria.map(([label], i) => <details key={label}>
+          <div className="evidence-grid">{criteria.map(([label], i) => <details key={label} open>
             <summary>{String(i + 1).padStart(2, "0")} · {label} <span>{score.vals[i] === null ? "미평가 사유" : "계산 근거"}</span></summary>
             <p>{derived.evidence[i]}</p>
           </details>)}</div>
           {snapshot && <>
             <p>재무·배당 확인: {new Date(snapshot.checkedAt).toLocaleString("ko-KR", {timeZone: "Asia/Seoul"})} · {snapshot.errors.length ? "일부 조회 실패 · 15분 후 재확인" : "정상 결과 7일 재사용"}{!researchFresh(snapshot) ? " · 갱신 지연으로 이전 자료 표시" : ""}</p>
-            <div className="evidence-sources">{[...new Set([...snapshot.dividends.map(d => d.receipt), ...snapshot.fundamentals.map(f => f.receipt), snapshot.retirementReceipt, snapshot.shareReceipt])].filter((r): r is string => typeof r === "string" && /^\d{14}$/.test(r)).map(r => <a key={r} href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${r}`} target="_blank" rel="noreferrer">DART 공시 {r} ↗</a>)}</div>
+            <div className="evidence-sources">{[...new Set([...snapshot.dividends.map(d => d.receipt), ...snapshot.fundamentals.map(f => f.receipt), snapshot.retirementReceipt, snapshot.shareReceipt])].filter((r): r is string => typeof r === "string" && /^\d{14}$/.test(r)).map(r => <a key={r} href={`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${r}`} target="_blank" rel="noreferrer">DART 공시 · {r.slice(0, 4)}.{r.slice(4, 6)}.{r.slice(6, 8)} 접수 ↗</a>)}</div>
             {snapshot.errors.length > 0 && <div className="notice"><strong>일부 자료 미확인</strong><span>{snapshot.errors.join(" / ")}</span></div>}
           </>}
           <Link className="text-link" href="/methodology">전체 계산 기준 보기 →</Link>

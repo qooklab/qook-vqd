@@ -47,6 +47,6 @@ export default function MarketExplorer(){
       {!rows.length&&<p className="empty-state">조건에 맞는 종목이 없습니다. 검색어나 필터를 바꿔보세요.</p>}
       <div className="explorer-pagination"><button disabled={current<=1} onClick={()=>{setPage(current-1);setExpanded(null);}}>← 이전</button><span>{current} / {pages} 페이지 · 50개씩</span><button disabled={current>=pages} onClick={()=>{setPage(current+1);setExpanded(null);}}>다음 →</button></div></>}
     </>}
-    {loading&&!data&&<p role="status" className="empty-state">전체 종목과 저장된 평가 내역을 불러오고 있습니다.</p>}
+    {loading&&!data&&<div role="status" className="explorer-loading"><p>전체 종목과 저장된 평가 내역을 불러오고 있습니다.</p><div aria-hidden="true">{Array.from({length:8},(_,i)=><i key={i}/>)}</div></div>}
   </section>;
 }
