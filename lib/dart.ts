@@ -136,6 +136,8 @@ export async function dartFinancials(
   year: number,
   reprtCode = "11014",
   fsDiv: "CFS" | "OFS" = "CFS",
+  /** Key-account API: fewer accounts, but standard names for every issuer. */
+  summary = false,
 ) {
   const key = process.env.DART_API_KEY?.trim();
   if (!key) throw new DartApiError("DART 설정", "CONFIG");
@@ -144,8 +146,12 @@ export async function dartFinancials(
     year +
     "년 " +
     (fsDiv === "CFS" ? "연결" : "별도") +
-    " 재무제표 조회";
-  const u = new URL("https://opendart.fss.or.kr/api/fnlttSinglAcntAll.json");
+    (summary ? " 주요계정 조회" : " 재무제표 조회");
+  const u = new URL(
+    "https://opendart.fss.or.kr/api/" +
+      (summary ? "fnlttSinglAcnt" : "fnlttSinglAcntAll") +
+      ".json",
+  );
   for (const [k, v] of Object.entries({
     crtfc_key: key,
     corp_code: corpCode,
@@ -182,8 +188,12 @@ export async function dartFinancials(
     )
   )
     throw new DartApiError(stage, "INVALID_RESPONSE");
-  if (j.list.length === 0) throw new DartApiError(stage, "013");
-  return j.list as Record<string, string>[];
+  // The key-account API ignores fs_div and returns both bases; keep the requested one only.
+  const list = (j.list as Record<string, string>[]).filter(
+    (row) => !summary || row.fs_div === fsDiv,
+  );
+  if (list.length === 0) throw new DartApiError(stage, "013");
+  return list;
 }
 
 /** Annual-report endpoints; preserve missing-data, auth and quota errors. */

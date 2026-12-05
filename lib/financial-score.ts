@@ -47,6 +47,18 @@ function metric(rows: Row[], ids: string[], names: string[], section: string) {
   }
   return null;
 }
+const operating = (rows: Row[]) =>
+  metric(rows, ["dart_OperatingIncomeLoss"], ["영업이익", "영업이익(손실)"], "IS") ??
+  metric(rows, ["dart_OperatingIncomeLoss"], ["영업이익", "영업이익(손실)"], "CIS");
+const netIncome = (rows: Row[]) =>
+  metric(rows, ["ifrs-full_ProfitLoss", "ifrs_ProfitLoss"], ["당기순이익", "당기순이익(손실)"], "IS") ??
+  metric(rows, ["ifrs-full_ProfitLoss", "ifrs_ProfitLoss"], ["당기순이익", "당기순이익(손실)"], "CIS");
+const equityOf = (rows: Row[]) =>
+  metric(rows, ["ifrs-full_Equity", "ifrs_Equity"], ["자본총계"], "BS");
+const priorEquity = (rows: Row[]) =>
+  equityOf(rows.map((r) => ({ ...r, thstrm_amount: r.frmtrm_amount })));
+const debtOf = (rows: Row[]) =>
+  metric(rows, ["ifrs-full_Liabilities", "ifrs_Liabilities"], ["부채총계"], "BS");
 export type FinancialScoreResult = {
   profit_score?: number;
   balance_score?: number;
@@ -145,6 +157,34 @@ async function scoreYear(
       (r): r is Extract<YearResult, { error: unknown }> => "error" in r,
     );
   }
+  // The key-account API names totals identically for every issuer. It fills years or accounts
+  // that the full statements lack, always on the same reporting basis.
+  const summary = async (year: number, basis: "CFS" | "OFS") => {
+    try {
+      return await dartFinancials(corp, year, "11011", basis, true);
+    } catch (error) {
+      if (isDartNoData(error)) return null;
+      throw error;
+    }
+  };
+  const rescued = new Set<number>();
+  if (failures.length && failures.every((r) => isDartNoData(r.error))) {
+    for (const basis of failures.length === 3 ? (["CFS", "OFS"] as const) : [division]) {
+      const filled = await Promise.all(
+        data.map(async (r): Promise<YearResult> => {
+          if (r.rows) return r;
+          const rows = await summary(r.year, basis);
+          return rows ? { year: r.year, rows } : r;
+        }),
+      );
+      if (filled.some((r) => !r.rows)) continue;
+      for (const r of data) if (!r.rows) rescued.add(r.year);
+      data = filled;
+      division = basis;
+      failures = [];
+      break;
+    }
+  }
   if (failures.length) {
     const providerError = failures.find(
       (r) => r.error instanceof DartApiError && !isDartNoData(r.error),
@@ -169,27 +209,28 @@ async function scoreYear(
     };
   }
   const years = data.map((r) => r.rows!);
-  const profits = years.map(
-    (rows) =>
-      metric(
-        rows,
-        ["dart_OperatingIncomeLoss"],
-        ["영업이익", "영업이익(손실)"],
-        "IS",
-      ) ??
-      metric(
-        rows,
-        ["dart_OperatingIncomeLoss"],
-        ["영업이익", "영업이익(손실)"],
-        "CIS",
-      ),
+  const missing = (rows: Row[], last: boolean) =>
+    [operating, netIncome, equityOf, priorEquity, ...(last && financialIndustry === false ? [debtOf] : [])]
+      .filter((read) => read(rows) === null).length;
+  let supplemented = rescued.size > 0;
+  await Promise.all(
+    years.map(async (rows, i) => {
+      const before = missing(rows, i === 2);
+      if (!before || rescued.has(y - 2 + i)) return;
+      const extra = await summary(y - 2 + i, division);
+      if (!extra) return;
+      // Full-statement rows stay first, so they win wherever both sources have the account.
+      years[i] = [...rows, ...extra];
+      if (missing(years[i], i === 2) < before) supplemented = true;
+    }),
   );
+  const profits = years.map(operating);
   const result: FinancialScoreResult = {
-    note: `DART ${division === "CFS" ? "연결" : "별도"} 사업보고서 ${y - 2}–${y}년 기준`,
+    note: `DART ${division === "CFS" ? "연결" : "별도"} 사업보고서 ${y - 2}–${y}년 기준${supplemented ? " · 일부 계정은 DART 주요계정으로 보완" : ""}`,
     fundamentals: years.map((rows, i) => {
-      const income = metric(rows, ["ifrs-full_ProfitLoss", "ifrs_ProfitLoss"], ["당기순이익", "당기순이익(손실)"], "IS") ?? metric(rows, ["ifrs-full_ProfitLoss", "ifrs_ProfitLoss"], ["당기순이익", "당기순이익(손실)"], "CIS");
-      const equity = metric(rows, ["ifrs-full_Equity", "ifrs_Equity"], ["자본총계"], "BS");
-      const previous = metric(rows.map(r => ({...r, thstrm_amount: r.frmtrm_amount})), ["ifrs-full_Equity", "ifrs_Equity"], ["자본총계"], "BS");
+      const income = netIncome(rows);
+      const equity = equityOf(rows);
+      const previous = priorEquity(rows);
       return {year: y - 2 + i, roe: income !== null && equity !== null && previous !== null && equity > 0 && previous > 0 ? income / ((equity + previous) / 2) * 100 : null, receipt: rows.find(r => /^\d{14}$/.test(r.rcept_no || ""))?.rcept_no || null};
     }),
   };
@@ -205,19 +246,8 @@ async function scoreYear(
     } else if (end <= 0) result.growth_score = 0;
   }
   if (financialIndustry === false) {
-    const rows = years[2],
-      debt = metric(
-        rows,
-        ["ifrs-full_Liabilities", "ifrs_Liabilities"],
-        ["부채총계"],
-        "BS",
-      ),
-      equity = metric(
-        rows,
-        ["ifrs-full_Equity", "ifrs_Equity"],
-        ["자본총계"],
-        "BS",
-      );
+    const debt = debtOf(years[2]),
+      equity = equityOf(years[2]);
     if (debt !== null && equity !== null && equity > 0) {
       const r = debt / equity;
       result.balance_score =

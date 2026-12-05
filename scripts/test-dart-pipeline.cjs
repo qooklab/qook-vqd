@@ -151,8 +151,8 @@ test("all-null cached result must be fetched again", async () => {
   let calls = 0;
   const f = financial(db, {
     findCorp: async () => "10000000",
-    dartFinancials: async () => {
-      calls++;
+    dartFinancials: async (_corp, _year, _report, _division, summary) => {
+      if (!summary) calls++;
       return profitRows();
     },
   });
@@ -163,8 +163,8 @@ test("OFS-only company is assessed with one consistent basis for all three years
   const calls = [];
   const f = financial(fakeDb(), {
     findCorp: async () => "10000000",
-    dartFinancials: async (_corp, year, _report, division = "CFS") => {
-      calls.push([year, division]);
+    dartFinancials: async (_corp, year, _report, division = "CFS", summary = false) => {
+      if (!summary) calls.push([year, division]);
       if (division === "CFS") throw new errors.DartApiError("DART", "013");
       return profitRows();
     },
@@ -477,4 +477,64 @@ test("bundled issuer IDs match the saved FSS exact-ticker verification snapshot"
       item.issuerStockCode || item.stockCode,
     );
   }
+});
+
+const keyAccounts = () => [
+  { sj_div: "IS", account_nm: "영업이익", thstrm_amount: "100" },
+  { sj_div: "IS", account_nm: "당기순이익", thstrm_amount: "150" },
+  { sj_div: "BS", account_nm: "자본총계", thstrm_amount: "1,100", frmtrm_amount: "900" },
+];
+test("key-account API fills accounts the full statements lack, on the same basis", async () => {
+  const asked = [];
+  const f = financial(fakeDb(), {
+    findCorp: async () => "10000000",
+    dartFinancials: async (_corp, year, _report, division = "CFS", summary = false) => {
+      if (summary) asked.push([year, division]);
+      return summary ? keyAccounts() : profitRows();
+    },
+  });
+  const result = await f.financialScores("024110");
+  assert.equal(result.profit_score, 10);
+  assert.deepEqual(result.fundamentals.map((x) => x.roe), [15, 15, 15]);
+  assert.match(result.note, /연결.*주요계정으로 보완/);
+  assert.equal(asked.length, 3);
+  assert.ok(asked.every((x) => x[1] === "CFS"));
+});
+test("an issuer without full statements is scored from key accounts on one basis", async () => {
+  const f = financial(fakeDb(), {
+    findCorp: async () => "10000000",
+    dartFinancials: async (_corp, _year, _report, division = "CFS", summary = false) => {
+      // Full statements are absent, and key accounts exist on the separate basis only.
+      if (!summary || division === "CFS") throw new errors.DartApiError("DART", "013");
+      return keyAccounts();
+    },
+  });
+  const result = await f.financialScores("024110");
+  assert.equal(result.profit_score, 10);
+  assert.equal(result.unavailable, undefined);
+  assert.match(result.note, /별도.*주요계정으로 보완/);
+  assert.deepEqual(result.fundamentals.map((x) => x.roe), [15, 15, 15]);
+});
+test("key accounts change nothing when the statements are complete or the report is unfiled", async () => {
+  let summaries = 0;
+  const y = new Date().getUTCFullYear() - 1;
+  const complete = financial(fakeDb(), {
+    findCorp: async () => "10000000",
+    dartFinancials: async (_corp, _year, _report, _division, summary) => {
+      if (summary) summaries++;
+      return keyAccounts();
+    },
+  });
+  assert.doesNotMatch((await complete.financialScores("024110")).note, /보완/);
+  assert.equal(summaries, 0);
+  const unfiled = financial(fakeDb(), {
+    findCorp: async () => "10000000",
+    dartFinancials: async (_corp, year) => {
+      if (year === y) throw new errors.DartApiError("DART", "013");
+      return keyAccounts();
+    },
+  });
+  const result = await unfiled.financialScores("024110", false, y);
+  assert.equal(result.unavailable, true);
+  assert.equal(result.profit_score, undefined);
 });
