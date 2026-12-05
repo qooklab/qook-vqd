@@ -16,9 +16,13 @@ export function Header() {
         <nav aria-label="주 메뉴">
           <Link
             href="/"
-            aria-current={
-              path === "/" || path.startsWith("/stocks/") ? "page" : undefined
-            }
+            aria-current={path === "/" ? "page" : undefined}
+          >
+            소개
+          </Link>
+          <Link
+            href="/stocks"
+            aria-current={path.startsWith("/stocks") ? "page" : undefined}
           >
             관찰 종목
           </Link>

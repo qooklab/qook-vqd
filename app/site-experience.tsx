@@ -5,7 +5,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { InteractionSound } from "@/lib/interaction-sound";
 
 const routes = [
-  {href: "/", title: "Research", ko: "관찰 종목", caption: "Selected companies. Three lenses.", no: "00"},
+  {href: "/", title: "Home", ko: "소개", caption: "Beyond price. Toward value.", no: "00"},
+  {href: "/stocks", title: "Research", ko: "관찰 종목", caption: "Selected companies. Three lenses.", no: "05"},
   {href: "/screen", title: "Screen", ko: "전 종목 선별", caption: "Same rules. A wider universe.", no: "01"},
   {href: "/market", title: "Market", ko: "전체 종목 데이터", caption: "Every stock. Every result.", no: "02"},
   {href: "/methodology", title: "Method", ko: "평가 기준", caption: "The thinking behind the numbers.", no: "03"},

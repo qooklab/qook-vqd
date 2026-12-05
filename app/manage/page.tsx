@@ -35,7 +35,7 @@ export default async function Manage() {
             </h1>
             <p>선택한 종목의 시세와 재무정보를 업데이트합니다.</p>
           </div>
-          <Link href="/" className="text-link">
+          <Link href="/stocks" className="text-link">
             종목 목록으로 ↗
           </Link>
         </section>

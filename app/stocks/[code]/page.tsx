@@ -50,7 +50,7 @@ export default async function Detail({
       <Header />
       <main id="main-content" className="dashboard detail-dashboard">
         <div className="detail-actions">
-          <Link className="back-link" href={isWatched ? "/" : "/market"}>
+          <Link className="back-link" href={isWatched ? "/stocks" : "/market"}>
             {isWatched ? "← 관찰 종목" : "← 전체 종목"}
           </Link>
           <Link className="text-link" href="/methodology">

@@ -44,7 +44,7 @@ export default function Methodology() {
       <Header />
       <main id="main-content" className="dashboard methodology-page">
         <Link href="/" className="back-link">
-          ← 대시보드로 돌아가기
+          ← 처음으로
         </Link>
         <section className="method-intro">
           <span className="section-overline">Qook VQD의 투자 관점</span>
@@ -136,7 +136,7 @@ export default function Methodology() {
           </div>
         </section>
         <div className="method-footer-action">
-          <Link href="/">종목 분석 보러 가기 →</Link>
+          <Link href="/stocks">종목 분석 보러 가기 →</Link>
         </div>
         <Footer />
       </main>

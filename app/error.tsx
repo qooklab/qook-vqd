@@ -25,7 +25,7 @@ export default function ErrorView({
             <button type="button" onClick={() => reset()}>
               다시 시도
             </button>
-            <Link href="/">전체 종목으로</Link>
+            <Link href="/stocks">관찰 종목으로</Link>
           </div>
         </section>
         <Footer />
