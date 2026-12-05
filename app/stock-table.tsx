@@ -35,6 +35,7 @@ const scopes = [
   ["waiting", "미평가"],
 ] as const;
 const fmt = (v: number | null) => (v == null ? "—" : v.toLocaleString("ko-KR"));
+const day = (v: string) => new Date(v).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit" }).replace(/.s*$/, "").replace(/.s*/g, ".");
 function Score({ row: r }: { row: StockRow }) {
   return (
     <div className={`score-block ${r.complete ? "complete" : ""}`}>
@@ -59,7 +60,7 @@ function Score({ row: r }: { row: StockRow }) {
         <span style={{ width: `${r.possible}%` }} />
         <b style={{ width: `${r.assessed}%` }} />
       </div>
-      <small>{r.vals.filter(value => value != null).length}/10개 평가 · 확인된 항목 배점 {r.possible}점</small>
+      <small>{r.vals.filter(value => value != null).length}/10개 평가 · 배점 {r.possible}점</small>
     </div>
   );
 }
@@ -281,14 +282,8 @@ export default function StockTable({ rows }: { rows: StockRow[] }) {
                   <tr key={r.code}>
                     <th scope="row">
                       <Link className="stock-link" href={`/stocks/${r.code}`}>
-                        <span className="stock-icon">{r.name.slice(0, 1)}</span>
-                        <span>
-                          <strong>{r.name}<small> · {r.reason}</small></strong>
-                          <small>KRX · {r.code}</small>
-                        </span>
-                        <span className="stock-arrow" aria-hidden="true">
-                          ›
-                        </span>
+                        <strong>{r.name}</strong>
+                        <small>{r.code} · {r.reason}</small>
                       </Link>
                     </th>
                     <td className="price-cell">
@@ -306,7 +301,7 @@ export default function StockTable({ rows }: { rows: StockRow[] }) {
                         fmt(r.buy_price) + " 원"
                       ) : (
                         <span className="empty-label">미산정</span>
-                      )}<small style={{display:"block"}}>{priceGap(r.price,r.buy_price)}</small>
+                      )}<small className={r.price != null && r.buy_price != null && r.price <= r.buy_price ? "is-below" : ""}>{priceGap(r.price,r.buy_price)}</small>
                     </td>
                     <td>{r.per ?? "—"}</td>
                     <td>{r.pbr ?? "—"}</td>
@@ -314,11 +309,7 @@ export default function StockTable({ rows }: { rows: StockRow[] }) {
                       <Score row={r} />
                     </td>
                     <td className="updated-cell">
-                      {r.updated_at
-                        ? new Date(r.updated_at).toLocaleDateString("ko-KR", {
-                            timeZone: "Asia/Seoul",
-                          })
-                        : "수집 대기"}
+                      {r.updated_at ? day(r.updated_at) : "수집 대기"}
                     </td>
                   </tr>
                 ))}
