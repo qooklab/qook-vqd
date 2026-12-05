@@ -19,7 +19,9 @@ function load(file, mocks = {}) {
           ? { verifiedCorpCodes: {} }
           : id === "./stocks"
             ? load("lib/stocks.ts")
-            : original(id);
+            : id === "./pinned-stocks"
+              ? load("lib/pinned-stocks.ts")
+              : original(id);
   mod._compile(
     ts.transpileModule(fs.readFileSync(filename, "utf8"), {
       compilerOptions: {

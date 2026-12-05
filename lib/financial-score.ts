@@ -53,6 +53,8 @@ export type FinancialScoreResult = {
   growth_score?: number;
   note: string;
   fundamentals?: { year: number; roe: number | null; receipt: string | null }[];
+  /** The annual statements of the requested latest year are not published yet. */
+  unavailable?: boolean;
 };
 const hasScores = (value: Record<string, unknown>) =>
   ["profit_score", "balance_score", "growth_score"].some(
@@ -65,14 +67,27 @@ const hasScores = (value: Record<string, unknown>) =>
 type YearResult =
   | { year: number; rows: Row[]; error?: never }
   | { year: number; error: unknown; rows?: never };
+/** Without an explicit year, use the latest fiscal year and step back one year while its report is unfiled. */
 export async function financialScores(
   code: string,
   force = false,
+  year?: number,
+): Promise<FinancialScoreResult> {
+  if (year !== undefined) return scoreYear(code, force, year);
+  const latest = new Date().getUTCFullYear() - 1;
+  const result = await scoreYear(code, force, latest);
+  if (!result.unavailable) return result;
+  const earlier = await scoreYear(code, force, latest - 1);
+  return hasScores(earlier) ? earlier : result;
+}
+async function scoreYear(
+  code: string,
+  force: boolean,
+  y: number,
 ): Promise<FinancialScoreResult> {
   const client = db();
   if (!client) throw Error("Supabase 설정 누락");
-  const y = new Date().getUTCFullYear() - 1,
-    tag = `[dart-score-v2:${y}] `;
+  const tag = `[dart-score-v2:${y}] `;
   const { data: cached, error: cacheError } = await client
     .from("dart_financial_cache")
     .select("*")
@@ -141,6 +156,7 @@ export async function financialScores(
     )
       throw new UpstreamTimeoutError("DART 재무제표 조회", 12000);
     return {
+      unavailable: failures.some((r) => r.year === y && isDartNoData(r.error)),
       note: failures
         .map(
           (r) =>

@@ -40,3 +40,7 @@ PER·PBR 및 기존 이익 안정성·비금융 부채비율·영업이익 CAGR 
 `node --test scripts/test-research.cjs scripts/test-dart-pipeline.cjs scripts/test-refresh-timeouts.cjs`
 
 원천자료 누락/0의 구분, 최신 보고서 우선, 우선주 오염 방지, 총계 중복 방지, 시세 변동 재계산, 적자 미산정, 3년 전체 ROE 필요, 캐시 만료, 통합 저장 및 quota 오류 비저장을 검증한다.
+
+## 기준 사업연도
+
+기준 연도는 직전 연도다. 해당 연도 사업보고서가 아직 공시되지 않아(통상 1~3월) 어느 자료도 응답하지 않으면 그 전 연도로 평가하고, 7일 뒤 다시 최신 연도를 확인한다. 한 스냅샷 안에서 서로 다른 사업연도를 섞지 않는다.

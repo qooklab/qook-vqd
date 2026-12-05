@@ -62,13 +62,16 @@ export function decodeResearch(note: unknown): ResearchSnapshot | null {
     return value as ResearchSnapshot;
   } catch { return null; }
 }
+/** Most recent fiscal year that can already have an annual report. Its report is usually filed in March. */
+export const latestReportYear = (now = Date.now()) => new Date(now).getUTCFullYear() - 1;
 export function researchFresh(snapshot: ResearchSnapshot | null, now = Date.now()) {
   if (!snapshot) return false;
-  const year = new Date(now).getUTCFullYear() - 1;
+  const year = latestReportYear(now);
   const age = now - Date.parse(snapshot.checkedAt);
   const dates=snapshot.sourceDates;
   if(dates && !snapshot.errors.length && (["financial","dividend","retirement"] as const).some(k=>!dates[k] || now-Date.parse(dates[k]!)>=7*86400000)) return false;
-  return snapshot.year === year && age >= 0 && age < (snapshot.errors.length ? 15 * 60000 : 7 * 86400000);
+  // Until the new annual report is filed, the previous fiscal year is still the newest evidence available.
+  return (snapshot.year === year || snapshot.year === year - 1) && age >= 0 && age < (snapshot.errors.length ? 15 * 60000 : 7 * 86400000);
 }
 export function deriveResearch(row: Record<string, any>, snapshot: ResearchSnapshot | null) {
   const price = numeric(row.price), per = numeric(row.per), pbr = numeric(row.pbr);

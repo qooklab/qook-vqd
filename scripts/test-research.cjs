@@ -8,7 +8,7 @@ function load(file, mocks = {}) {
   const name = path.resolve(__dirname, '..', file), mod = new Module(name, module);
   mod.filename = name; mod.paths = Module._nodeModulePaths(path.dirname(name));
   const original = mod.require.bind(mod);
-  mod.require = id => Object.hasOwn(mocks, id) ? mocks[id] : original(id);
+  mod.require = id => Object.hasOwn(mocks, id) ? mocks[id] : id === './pinned-stocks' ? load('lib/pinned-stocks.ts') : original(id);
   mod._compile(ts.transpileModule(fs.readFileSync(name, 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText, name);
   return mod.exports;
 }
@@ -74,7 +74,7 @@ test('cache expires on version/year boundary; partial source failures have a sho
   assert.equal(model.decodeResearch('[dart-score-v2] legacy'),null);
   assert.equal(model.decodeResearch(JSON.stringify(snapshot())).version,1);
 });
-function serviceHarness({cached=null, annualError=null}={}) {
+function serviceHarness({cached=null, annualError=null, scores=null}={}) {
   const writes=[], calls=[], row={...quote,profit_score:6};
   let note=cached ? JSON.stringify(cached) : null;
   const client={from:table=>({
@@ -84,7 +84,7 @@ function serviceHarness({cached=null, annualError=null}={}) {
   })};
   const research=load('lib/research.ts',{
     './db':{db:()=>client},'./dart-errors':dartErrors,'./research-model':model,'./request-timeout':sharedTiming,
-    './financial-score':{financialScores:async()=>({profit_score:10,balance_score:8,growth_score:6,note:'DART 연결',fundamentals:snapshot().fundamentals})},
+    './financial-score':{financialScores:async(code,force,year)=>scores?scores(year):({profit_score:10,balance_score:8,growth_score:6,note:'DART 연결',fundamentals:snapshot().fundamentals})},
     './dart':{findCorp:async()=> '00106641',dartAnnual:async(endpoint,corp,year)=>{
       calls.push(endpoint); if(annualError) {const error=typeof annualError==='function' ? annualError(endpoint,year) : annualError; if(error)throw error;}
       if(endpoint==='alotMatter')return [{se:'주당 현금배당금(원)',stock_knd:'보통주',thstrm:'100',frmtrm:'90',lwfr:'80'}];
@@ -104,6 +104,32 @@ test('collection persists source evidence and all new fields without requiring a
     const latest=h.writes.find(w=>w.table==='stock_latest').data;
     for(const key of ['dividend_yield','dividend_history_score','buyback_score','moat_score','margin_score','buy_price'])assert.equal(typeof latest[key],'number');
     const again=await h.research.updateResearch('000270'); assert.equal(again.retired,200); assert.equal(h.calls.length,4);
+  } finally {if(old===undefined)delete process.env.DART_API_KEY;else process.env.DART_API_KEY=old;}
+});
+test('before the new annual report is filed, the previous fiscal year keeps being evaluated',async()=>{
+  const old=process.env.DART_API_KEY; process.env.DART_API_KEY='test';
+  const latest=model.latestReportYear(), asked=[];
+  const noData=new dartErrors.DartApiError('DART','013');
+  try {
+    assert.equal(model.latestReportYear(Date.UTC(2027,0,2)),2026);
+    // A snapshot collected in December stays valid across 1 January instead of expiring all at once.
+    assert.equal(model.researchFresh(snapshot({year:latest-1}),Date.now()),true);
+    assert.equal(model.researchFresh(snapshot({year:latest-2}),Date.now()),false);
+    const h=serviceHarness({
+      scores:year=>{asked.push(year);return year===latest?{note:latest+'년 자료 없음',unavailable:true}:{profit_score:10,balance_score:8,growth_score:6,note:'DART 연결',fundamentals:snapshot().fundamentals};},
+      annualError:(endpoint,year)=>year===latest?noData:null,
+    });
+    const result=await h.research.updateResearch('000270',true);
+    assert.deepEqual(asked,[latest,latest-1]);
+    assert.equal(result.year,latest-1); assert.deepEqual(result.errors,[]); assert.equal(result.base.profit_score,10);
+    assert.equal(result.dividends[4].year,latest-1); assert.equal(result.dividends[4].dps,100); assert.equal(result.retired,200);
+    const saved=h.writes.find(w=>w.table==='stock_latest').data;
+    assert.equal(saved.profit_score,10); assert.equal(typeof saved.dividend_yield,'number'); assert.equal(typeof saved.dividend_history_score,'number');
+    // A total outage for the latest year must not replace a stored previous-year snapshot with blanks.
+    const stored=snapshot({year:latest-1});
+    const down=serviceHarness({cached:stored,scores:()=>{throw new sharedTiming.UpstreamTimeoutError('DART',12000);},annualError:new sharedTiming.UpstreamTimeoutError('DART',10000)});
+    const kept=await down.research.updateResearch('000270',true);
+    assert.equal(kept.year,latest-1); assert.equal(kept.retired,stored.retired); assert.deepEqual(kept.dividends,stored.dividends); assert.ok(kept.errors.length>0);
   } finally {if(old===undefined)delete process.env.DART_API_KEY;else process.env.DART_API_KEY=old;}
 });
 test('quota errors do not persist a fake empty research result',async()=>{

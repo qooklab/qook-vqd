@@ -4,7 +4,7 @@ import { dartAnnual, findCorp } from "./dart";
 import { financialScores } from "./financial-score";
 import { DartApiError, dartCacheError } from "./dart-errors";
 import { isTimeoutError } from "./request-timeout";
-import { decodeResearch, deriveResearch, dividendHistory, retirementData, researchFresh, type ResearchSnapshot, type DartRow } from "./research-model";
+import { decodeResearch, deriveResearch, dividendHistory, latestReportYear, retirementData, researchFresh, type ResearchSnapshot, type DartRow } from "./research-model";
 
 const pending = new Map<string, Promise<ResearchSnapshot>>();
 export async function readResearch(code: string) {
@@ -45,7 +45,14 @@ async function collect(code: string, force: boolean, source: "all"|"dividend"|"f
   const price = await client.from("stock_latest").select("*").eq("code", code).maybeSingle();
   if (price.error) throw Error("종목 데이터 조회 실패");
   if (!price.data) throw Error("시세를 먼저 수집해 주세요.");
-  const year = new Date().getUTCFullYear() - 1;
+  const latest = latestReportYear();
+  const all = source === "all";
+  const wantFinancial = all || source === "financial";
+  const wantDividend = all || source === "dividend";
+  const wantRetirement = all || source === "retirement";
+  const preferred = issuerCode(code) !== code;
+  const stamp = new Date().toISOString();
+  async function gather(year: number) {
   const errors: string[] = [];
   const issues: unknown[] = [];
   async function optional<T>(label: string, operation: () => Promise<T>): Promise<T | null> {
@@ -63,15 +70,8 @@ async function collect(code: string, force: boolean, source: "all"|"dividend"|"f
       return null;
     }
   }
-  const prior = stored?.year === year ? stored : null;
-  const all = source === "all";
-  const wantFinancial = all || source === "financial";
-  const wantDividend = all || source === "dividend";
-  const wantRetirement = all || source === "retirement";
-  const preferred = issuerCode(code) !== code;
-  const stamp = new Date().toISOString();
   const [financial, treasury, shares, reports] = await Promise.all([
-    wantFinancial ? optional("재무평가", () => financialScores(code,true)) : null,
+    wantFinancial ? optional("재무평가", () => financialScores(code,true,year)) : null,
     wantRetirement ? optional("소각", () => dartAnnual("tesstkAcqsDspsSttus",corp,year)) : null,
     wantRetirement ? optional("발행주식", () => dartAnnual("stockTotqySttus",corp,year)) : null,
     (async () => {
@@ -93,6 +93,21 @@ async function collect(code: string, force: boolean, source: "all"|"dividend"|"f
   ]);
   const fatal=issues.find(e=>e instanceof DartApiError && e.stopBatch);
   if(fatal) throw fatal;
+  // Any source answering for this year shows that its annual report exists.
+  const filed = (financial !== null && !financial.unavailable) || treasury !== null || shares !== null || reports.some(r=>r.year===year);
+  return {year, financial, treasury, shares, reports, errors, filed};
+  }
+  // January to March: the latest fiscal year has no annual report yet, so keep evaluating the previous one.
+  // A single-source refresh stays on the stored year so that the snapshot never mixes fiscal years.
+  const years = !all && stored && (stored.year === latest || stored.year === latest - 1) ? [stored.year] : [latest, latest - 1];
+  let got = await gather(years[0]);
+  if (!got.filed && years.length > 1) {
+    const earlier = await gather(years[1]);
+    // Also stay on the stored year when nothing answered, so a transient outage cannot blank a good snapshot.
+    if (earlier.filed || stored?.year === earlier.year) got = earlier;
+  }
+  const {year, financial, treasury, shares, reports, errors} = got;
+  const prior = stored?.year === year ? stored : null;
   const dates = {...prior?.sourceDates};
   if(prior && !prior.sourceDates) for(const key of ["financial","dividend","retirement"] as const) dates[key]=prior.checkedAt;
   const dividendFailed=errors.some(e=>e.includes("년 배당"));
