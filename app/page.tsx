@@ -8,6 +8,36 @@ import { priceGap } from "@/lib/price-gap";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const won = (value: number | null | undefined) => (value == null ? "—" : value.toLocaleString("ko-KR") + "원");
+/** The 100-point model as an instrument: price 35, shareholder return 30, financials 35. */
+function ScoreDial() {
+  return (
+    <div className="value-instrument" aria-hidden="true">
+      <svg className="instrument-dial" viewBox="0 0 460 460" fill="none">
+        <circle cx="230" cy="230" r="214" stroke="currentColor" strokeOpacity=".28" strokeWidth="8" pathLength="120" strokeDasharray=".14 .86" />
+        <circle cx="230" cy="230" r="211" stroke="currentColor" strokeWidth="14" pathLength="12" strokeDasharray=".03 .97" />
+        <circle cx="230" cy="230" r="196" stroke="currentColor" strokeOpacity=".16" />
+        <g strokeWidth="10" strokeLinecap="butt">
+          <circle className="dial-arc" cx="230" cy="230" r="170" stroke="currentColor" pathLength="100" strokeDasharray="34 66" transform="rotate(-90 230 230)" />
+          <circle className="dial-arc dial-arc-accent" cx="230" cy="230" r="170" pathLength="100" strokeDasharray="29 71" transform="rotate(36 230 230)" />
+          <circle className="dial-arc" cx="230" cy="230" r="170" stroke="currentColor" strokeOpacity=".32" pathLength="100" strokeDasharray="34 66" transform="rotate(144 230 230)" />
+        </g>
+        <text x="330" y="168" textAnchor="middle">VALUE 35</text>
+        <text x="230" y="352" textAnchor="middle">DIVIDEND 30</text>
+        <text x="130" y="168" textAnchor="middle">QUALITY 35</text>
+        <circle cx="230" cy="230" r="92" stroke="currentColor" strokeOpacity=".16" strokeDasharray="2 6" />
+        <g className="instrument-needle">
+          <line x1="230" y1="230" x2="332" y2="128" stroke="currentColor" strokeWidth="2" />
+          <circle cx="332" cy="128" r="4" fill="currentColor" />
+        </g>
+        <circle className="dial-hub" cx="230" cy="230" r="11" />
+      </svg>
+      <div className="instrument-caption">
+        <span>100점 평가 모형</span>
+        <span className="instrument-hint">가격 35 · 주주환원 30 · 재무 35</span>
+      </div>
+    </div>
+  );
+}
 /** Introduction and a short summary only; the full table lives on /stocks. */
 export default async function Home() {
   const { universe, rows, available, connected } = await watchRows();
@@ -21,24 +51,40 @@ export default async function Home() {
       <Header />
       <main id="main-content" className="dashboard home-page">
         <section className="home-hero" aria-labelledby="home-title">
-          <span className="section-overline">Value · Quality · Dividend</span>
-          <h1 id="home-title">
-            가격 너머의 가치를 보는
-            <br />
-            한국 주식 리서치<span className="title-period">.</span>
-          </h1>
-          <p>
-            코스피·코스닥 전 종목에 같은 조건을 적용해 후보를 고르고, 가격·주주환원·재무의 10개 항목을 100점으로
-            평가합니다. 확인하지 못한 항목은 0점이 아니라 미평가로 남깁니다.
-          </p>
-          <div className="home-actions">
-            <Link className="hero-cta" href="/stocks">
-              관찰 종목 {rows.length}개 보기 →
-            </Link>
-            <Link className="text-link" href="/methodology">
-              평가 기준 읽기 →
-            </Link>
+          <div className="hero-ruler" aria-hidden="true">
+            {Array.from({ length: 16 }, (_, i) => (
+              <span key={i} style={{ top: (i + 1) * 64 }}>{(i + 1) * 64}</span>
+            ))}
           </div>
+          <ScoreDial />
+          <div className="hero-title">
+            <span className="section-overline">Value · Quality · Dividend</span>
+            <h1 id="home-title">
+              가격 너머의
+              <br />
+              가치를 봅니다<span className="title-period">.</span>
+            </h1>
+          </div>
+          <div className="hero-side">
+            <p>
+              코스피·코스닥 전 종목에 같은 조건을 적용해 후보를 고르고, 가격·주주환원·재무 10개 항목을 100점으로
+              평가하는 한국 주식 리서치.
+            </p>
+            <div className="home-actions">
+              <Link className="hero-cta" href="/stocks">
+                관찰 종목 {rows.length}개 보기 <span aria-hidden="true">→</span>
+              </Link>
+              <Link className="hero-ghost" href="/methodology">
+                평가 기준 읽기 <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
+          <p className="hero-hint">
+            <i aria-hidden="true" />
+            <span>
+              <strong>점수는 확인한 항목만 더합니다.</strong> 확인하지 못한 항목은 0점이 아니라 미평가로 남깁니다.
+            </span>
+          </p>
         </section>
         <section className="home-summary" aria-labelledby="summary-title">
           <div className="section-heading">

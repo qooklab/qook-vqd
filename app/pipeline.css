@@ -31,7 +31,7 @@
 .flow-labels strong {display:block;margin-top:4px;font:500 clamp(1.4rem,3.5vw,3rem)/1.2 Georgia,serif;font-variant-numeric:tabular-nums;}
 .flow-labels small {font:400 .7rem system-ui;margin-left:.25em;}
 
-:root,body{--font-ui:"Josefin Sans","Pretendard Variable",sans-serif;--font-data:var(--font-ui);font-family:var(--font-ui)}
+:root,body{--font-ui:"Space Grotesk","Pretendard Variable",sans-serif;--font-display:"Bricolage Grotesque","Pretendard Variable",sans-serif;--font-mono:"Space Mono",ui-monospace,"Pretendard Variable",monospace;--font-data:var(--font-ui);font-family:var(--font-ui)}
 button,input,select{font-family:inherit}
 .flow-map{background:linear-gradient(115deg,#191919,#302524 65%,#211d1c)}
 .flow-map canvas{height:clamp(145px,20vw,280px)}

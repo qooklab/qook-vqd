@@ -42,7 +42,7 @@ export default function SiteExperience({children}: {children: ReactNode}) {
   const menuRef = useRef<HTMLDivElement>(null);
   const originFocus = useRef<HTMLElement | null>(null);
   const moving = useRef(false);
-  const cue = useCallback((kind: "hover" | "press" | "navigate" | "toggle") => {
+  const cue = useCallback((kind: "hover" | "press" | "navigate" | "toggle" | "scroll") => {
     if (soundRef.current) audio.current?.play(kind);
   }, []);
   const toggleSound = useCallback(() => {
@@ -136,7 +136,7 @@ export default function SiteExperience({children}: {children: ReactNode}) {
   useEffect(() => {
     const fine = matchMedia("(hover: hover) and (pointer: fine)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0, scrollFrame = 0;
+    let frame = 0, scrollFrame = 0, notch = Math.floor(window.scrollY / 64);
     let magnetic: HTMLElement | null = null;
     let instrument: HTMLElement | null = null;
     const move = (event: PointerEvent) => {
@@ -169,6 +169,9 @@ export default function SiteExperience({children}: {children: ReactNode}) {
       scrollFrame = requestAnimationFrame(() => {
         const max = document.documentElement.scrollHeight - innerHeight;
         setScrollProgress(max > 0 ? Math.min(100, window.scrollY / max * 100) : 0);
+        // One quiet tick for every 64px travelled, matching the ruler on the home screen.
+        const next = Math.floor(window.scrollY / 64);
+        if (next !== notch) {notch = next; if (!reduced.matches) cue("scroll");}
       });
     };
     document.addEventListener("pointermove", move, {passive: true}); document.documentElement.addEventListener("pointerleave", leave); window.addEventListener("scroll", scroll, {passive: true}); window.addEventListener("resize", scroll); scroll();
@@ -178,7 +181,7 @@ export default function SiteExperience({children}: {children: ReactNode}) {
       if(magnetic){magnetic.style.removeProperty("--magnetic-x"); magnetic.style.removeProperty("--magnetic-y");}
       if(instrument){instrument.style.removeProperty("--tilt-x"); instrument.style.removeProperty("--tilt-y"); instrument.style.removeProperty("--needle-angle");}
     };
-  }, [pathname, xray]);
+  }, [pathname, xray, cue]);
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
@@ -204,7 +207,7 @@ export default function SiteExperience({children}: {children: ReactNode}) {
 
   return <ExperienceContext.Provider value={{sound, audioReady, toggleSound, xray, toggleXray, menu, toggleMenu}}>
     <div className="experience-page" inert={menu || undefined} data-audio-state={sound ? audioReady ? "ready" : "awaiting-gesture" : "muted"}>{children}</div>
-    <div className="reading-progress" aria-hidden="true"><span style={{transform: `scaleX(${scrollProgress / 100})`}} /></div>
+    <div className="reading-progress" aria-hidden="true"><span style={{top: `${scrollProgress}%`}} /></div>
     <div className="precision-cursor" ref={cursor} aria-hidden="true"><span /><i /><b>LOOK CLOSER</b></div>
     {xray && <div className="inspection-label" role="status"><span /> X-RAY ON · 레이아웃 살펴보기</div>}
     {menu && <div id="studio-menu" className="studio-menu" role="dialog" aria-modal="true" aria-label="전체 메뉴" ref={menuRef}>
