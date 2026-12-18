@@ -2,7 +2,7 @@
 
 국내 주식의 **가치(Value)·퀄리티(Quality)·배당(Dividend)** 지표를 한 화면에서 살펴보는 개인용 분석 대시보드입니다.
 
-- 서비스: https://qook-vqd.vercel.app/
+- 서비스: https://vqd.qook.io/ (Vercel 기본 주소 https://qook-vqd.vercel.app/ 도 열립니다. [도메인 연결](docs/DOMAIN.md))
 - 기술: Next.js 15, React 19, TypeScript, Supabase, Vercel
 - 시세 출처: 한국투자증권(KIS) Open API
 - 재무정보 출처: 금융감독원 OpenDART

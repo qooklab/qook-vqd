@@ -10,7 +10,7 @@ Supabase 프로젝트를 만들고 SQL Editor에서 `supabase/schema.sql` 실행
 https://opendart.fss.or.kr/ 에서 API 키 발급. 현재는 재무제표 조회 함수만 제공되며 기업 코드 매핑 및 자동 재무 평가 연동은 아직 없습니다.
 
 ## 4. Vercel
-GitHub `qooklab/qook-vqd` 저장소를 Import합니다. Framework는 Next.js, Root Directory는 `./`입니다. Environment Variables에 `.env.example`의 6개 키를 등록합니다. `CRON_SECRET`은 긴 임의 문자열을 사용합니다. 배포 후 Cron 설정을 확인합니다.
+GitHub `qooklab/qook-vqd` 저장소를 Import합니다. Framework는 Next.js, Root Directory는 `./`입니다. Environment Variables에 `.env.example`의 6개 키를 등록합니다. `CRON_SECRET`은 긴 임의 문자열을 사용합니다. 배포 후 Cron 설정을 확인합니다. 사용자 도메인(`vqd.qook.io`) 연결은 [도메인 연결](DOMAIN.md)을 참고하세요.
 
 ## 5. 로컬 실행
 `npm install` → `.env.example`을 `.env.local`로 복사 → 환경변수 입력 → `npm run dev`.
