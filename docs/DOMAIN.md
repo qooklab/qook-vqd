@@ -7,17 +7,13 @@ Qook VQD는 `qook.io`의 하위 도메인 **`vqd.qook.io`** 로 연결되어 있
 
 2026-12-18에 두 주소 모두 정상 응답(HTTP 200)하는 것을 확인했습니다.
 
-## 현재 DNS 레코드
+## DNS 레코드
 
-`qook.io` 도메인 관리 화면의 `qooklab` 묶음에 레코드 3개가 있습니다. 이 프로젝트가 쓰는 것은 `vqd` 하나입니다.
+`qook.io` 도메인 관리 화면에 이 프로젝트용 레코드가 하나 있습니다.
 
-| Host | Type | Value | TTL | 용도 |
-|---|---|---|---|---|
-| `vqd` | CNAME | `a91045ad0fee5206.vercel-dns-017.com.` | 30분 | **이 프로젝트** (Vercel) |
-| `llm` | CNAME | `qook-llm-playground.onrender.com` | 30분 | 다른 프로젝트 (Render) |
-| `llm2` | CNAME | `jemini-cli-1127-3b7cf.firebaseapp.com` | 30분 | 다른 프로젝트 (Firebase) |
-
-`llm`, `llm2`는 이 저장소와 무관합니다. 이 프로젝트 작업 중에는 건드리지 않습니다.
+| Host | Type | Value | TTL |
+|---|---|---|---|
+| `vqd` (.qook.io) | CNAME | `a91045ad0fee5206.vercel-dns-017.com.` | 30분 |
 
 ## 연결 방식
 
