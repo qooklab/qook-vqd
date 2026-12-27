@@ -14,7 +14,7 @@ function load(file, mocks = {}) {
   m.require = (id) =>
     Object.hasOwn(mocks, id)
       ? mocks[id]
-      : id === "./dart-corp-codes"
+      : /usage-log$/.test(id) ? { logUsage: async () => {}, pruneUsage: async () => {}, visitorOf: () => ({}) } : id === "./dart-corp-codes"
         ? { verifiedCorpCodes: {} }
         : id === "./stocks"
           ? load("lib/stocks.ts")

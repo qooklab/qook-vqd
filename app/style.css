@@ -2734,3 +2734,11 @@ h1, h2, h3, .brand, .home-figures strong, .footer-wordmark, .menu-wordmark { fon
 .home-hero .instrument-caption:last-child { border-top: 0; padding-top: 0; justify-content: center; gap: 12px; }
 .home-hero .instrument-caption span { white-space: nowrap; }
 @media(max-width: 900px) { .home-hero .instrument-caption:last-child { justify-content: flex-start; } .home-hero .instrument-caption > span:first-child { display: none; } }
+.usage-log { margin-top: 24px; }
+.usage-table { overflow-x: auto; margin-top: 12px; border-top: 1px solid var(--line); }
+.usage-table table { width: 100%; border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.usage-table th, .usage-table td { padding: 9px 12px 9px 0; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.usage-table th { font: 10px var(--font-mono); letter-spacing: .08em; color: var(--muted); }
+.usage-table td small { color: var(--muted); }
+.usage-table td:last-child { white-space: normal; color: var(--muted); min-width: 220px; }
+.usage-table tr.is-token td { color: var(--accent); }

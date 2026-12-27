@@ -5,6 +5,7 @@ import { financialScores } from "@/lib/financial-score";
 import { isTimeoutError } from "@/lib/request-timeout";
 import { DartApiError } from "@/lib/dart-errors";
 import { resolveStock } from "@/lib/resolve-stock";
+import { logUsage } from "@/lib/usage-log";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export async function POST(req: NextRequest) {
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
       { error: "Supabase 환경변수 누락" },
       { status: 503 },
     );
+  await logUsage({ service: "kis", action: "manual-refresh", code, detail: financialOnly ? "재무·공시" : "시세" });
   if (
     !financialOnly &&
     (!process.env.KIS_APP_KEY || !process.env.KIS_APP_SECRET)

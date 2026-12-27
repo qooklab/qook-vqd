@@ -8,7 +8,7 @@ function load(file, mocks = {}) {
   const name = path.resolve(__dirname, '..', file), mod = new Module(name, module);
   mod.filename = name; mod.paths = Module._nodeModulePaths(path.dirname(name));
   const original = mod.require.bind(mod);
-  mod.require = id => Object.hasOwn(mocks, id) ? mocks[id] : id === './pinned-stocks' ? load('lib/pinned-stocks.ts') : original(id);
+  mod.require = id => Object.hasOwn(mocks, id) ? mocks[id] : /usage-log$/.test(id) ? { logUsage: async () => {}, pruneUsage: async () => {}, visitorOf: () => ({}) } : id === './pinned-stocks' ? load('lib/pinned-stocks.ts') : original(id);
   mod._compile(ts.transpileModule(fs.readFileSync(name, 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText, name);
   return mod.exports;
 }

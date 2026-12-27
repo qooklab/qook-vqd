@@ -13,7 +13,7 @@ function load(file, mocks = {}) {
   mod.require = (id) =>
     Object.hasOwn(mocks, id)
       ? mocks[id]
-      : ["./dart-errors", "@/lib/dart-errors"].includes(id)
+      : /usage-log$/.test(id) ? { logUsage: async () => {}, pruneUsage: async () => {}, visitorOf: () => ({}) } : ["./dart-errors", "@/lib/dart-errors"].includes(id)
         ? dartErrors
         : id === "./dart-corp-codes"
           ? { verifiedCorpCodes: {} }
@@ -317,7 +317,7 @@ function manualHarness(responses, selected = ["024110"]) {
   m.filename = filename;
   m.paths = Module._nodeModulePaths(path.dirname(filename));
   const original = m.require.bind(m);
-  m.require = (id) => (Object.hasOwn(mocks, id) ? mocks[id] : original(id));
+  m.require = (id) => (Object.hasOwn(mocks, id) ? mocks[id] : /usage-log$/.test(id) ? { logUsage: async () => {}, pruneUsage: async () => {}, visitorOf: () => ({}) } : original(id));
   const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: {
       jsx: ts.JsxEmit.ReactJSX,

@@ -1,6 +1,7 @@
 import {unstable_cache} from "next/cache";
 import {createHash} from 'node:crypto';
 import {db} from './db';
+import {logUsage} from './usage-log';
 let token:{value:string;expires:number}|null=null;
 let pending:Promise<string>|null=null;
 const wait=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
@@ -23,6 +24,8 @@ async function issueToken(key:string,secret:string){
  if(!j.access_token)throw Error('KIS token response missing access_token');
  const expires=Date.now()+Math.max(60,(Number(j.expires_in)||86400)-300)*1000;
  token={value:j.access_token,expires};
+ // KIS sends a KakaoTalk notice for every issued token, so each one is recorded.
+ await logUsage({service:'kis',action:'token-issued'});
  return token;
 }
 async function getToken():Promise<string>{
@@ -86,6 +89,7 @@ async function fetchBars(code:string,period:string,first:string,last:string) {
   let end=last;
   const bars=new Map<string,Candle>();
   const authorization="Bearer "+await accessToken();
+  await logUsage({service:'kis',action:'chart-fetch',code,detail:period+' '+first+'~'+last});
   for(let page=0;page<4 && end>=first;page++){
     if(page) await wait(350);
     const url=new URL(BASE+"/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice");

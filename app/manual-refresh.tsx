@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import UsageLog from "./usage-log";
 import { useRouter } from "next/navigation";
 import { stocks, criteria } from "@/lib/stocks";
 import {
@@ -247,6 +248,7 @@ export default function ManualRefresh({list = stocks,settings}: {list?: readonly
           void run(source==="price"?"price":"financial",targets,source);
         }}>해당 자료만 재조회</button></div>
       </section>}
+      <UsageLog secret={secret} />
       <p className="collection-selection">
         선택한 종목 <strong>{selected.length}개</strong> · 인증키를 입력한 뒤
         가져올 정보를 선택하세요.
